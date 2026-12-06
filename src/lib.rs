@@ -66,7 +66,9 @@ pub struct RuleFile {
 
 impl RuleFile {
     /// Empty rule file.
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     /// Ensure a rule is open to receive tokens.
     fn ensure_open(&mut self) {
@@ -91,34 +93,46 @@ impl RuleFile {
     }
 
     /// Add a match token to the last rule (or start one).
-    pub fn on_match(&mut self, key: &str, op: &str, value: impl Into<String>)
-        -> Result<(), RuleError>
-    {
+    pub fn on_match(
+        &mut self,
+        key: &str,
+        op: &str,
+        value: impl Into<String>,
+    ) -> Result<(), RuleError> {
         let v = value.into();
         Self::check(key, op, &v)?;
         self.ensure_open();
         self.rules.last_mut().unwrap().matches.push(Token {
-            key: key.to_string(), op: op.to_string(), value: v,
+            key: key.to_string(),
+            op: op.to_string(),
+            value: v,
         });
         Ok(())
     }
 
     /// Add an action token to the last rule.
-    pub fn do_action(&mut self, key: &str, op: &str, value: impl Into<String>)
-        -> Result<(), RuleError>
-    {
+    pub fn do_action(
+        &mut self,
+        key: &str,
+        op: &str,
+        value: impl Into<String>,
+    ) -> Result<(), RuleError> {
         let v = value.into();
         Self::check(key, op, &v)?;
         self.ensure_open();
         self.rules.last_mut().unwrap().actions.push(Token {
-            key: key.to_string(), op: op.to_string(), value: v,
+            key: key.to_string(),
+            op: op.to_string(),
+            value: v,
         });
         Ok(())
     }
 
     /// Finish the current rule; fails if it has no tokens.
     pub fn end_rule(&mut self) -> Result<(), RuleError> {
-        if !self.open { return Err(RuleError::EmptyRule); }
+        if !self.open {
+            return Err(RuleError::EmptyRule);
+        }
         self.open = false;
         match self.rules.last() {
             Some(r) if r.matches.is_empty() && r.actions.is_empty() => {
@@ -130,11 +144,59 @@ impl RuleFile {
         }
     }
 
+    /// Parse rule-file text (one rule per line, `,`-separated
+    /// `KEY OP VALUE` tokens, `#` comments). Comparison operators
+    /// (`==`, `!=`, `>=`, `<=`, `>`, `<`, `!*=`) produce match tokens;
+    /// assignment operators (`=`, `+=`, `:=`) produce action tokens.
+    pub fn parse(text: &str) -> Result<Self, RuleError> {
+        const MATCH_OPS: &[&str] = &["==", "!=", ">=", "<=", ">", "<", "!*="];
+        let mut f = RuleFile::new();
+        for raw in text.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut any = false;
+            for tok in line.split(',') {
+                let tok = tok.trim();
+                if tok.is_empty() {
+                    continue;
+                }
+                let mut it = tok.splitn(3, char::is_whitespace);
+                let key = it.next().unwrap_or("").trim();
+                let op = it.next().unwrap_or("").trim();
+                let value = it.next().unwrap_or("").trim();
+                if op.is_empty() {
+                    return Err(RuleError::BadOperator(String::new()));
+                }
+                if MATCH_OPS.contains(&op) {
+                    f.on_match(key, op, value)?;
+                } else {
+                    f.do_action(key, op, value)?;
+                }
+                any = true;
+            }
+            if any {
+                f.end_rule()?;
+            }
+        }
+        Ok(f)
+    }
+
+    /// Iterate rules in file order.
+    pub fn rules(&self) -> impl Iterator<Item = &Rule> {
+        self.rules.iter()
+    }
+
     /// Number of rules.
-    pub fn len(&self) -> usize { self.rules.len() }
+    pub fn len(&self) -> usize {
+        self.rules.len()
+    }
 
     /// Whether empty.
-    pub fn is_empty(&self) -> bool { self.rules.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.rules.is_empty()
+    }
 
     /// Render deterministic rule text, one rule per line.
     pub fn render(&self) -> String {
@@ -176,13 +238,19 @@ mod tests {
     #[test]
     fn bad_operator_fails() {
         let mut f = RuleFile::new();
-        assert!(matches!(f.on_match("K", "~~", "v"), Err(RuleError::BadOperator(_))));
+        assert!(matches!(
+            f.on_match("K", "~~", "v"),
+            Err(RuleError::BadOperator(_))
+        ));
     }
 
     #[test]
     fn empty_value_fails() {
         let mut f = RuleFile::new();
-        assert!(matches!(f.do_action("K", "=", " "), Err(RuleError::EmptyValue(_))));
+        assert!(matches!(
+            f.do_action("K", "=", " "),
+            Err(RuleError::EmptyValue(_))
+        ));
     }
 
     #[test]
@@ -201,17 +269,36 @@ mod tests {
         assert_eq!(f.render().lines().count(), 2);
     }
 
-}
+    #[test]
+    fn parse_roundtrip_aaa() {
+        // Arrange
+        let text = "# comment\nSUBSYSTEM == usb, ATTR{idVendor} == 0781, MODE = 0660, GROUP = disk\nKERNEL == foo, ACTION += bar\n";
+        // Act
+        let f = RuleFile::parse(text).unwrap();
+        // Assert
+        assert_eq!(f.len(), 2);
+        let rules: Vec<&Rule> = f.rules().collect();
+        assert_eq!(rules[0].matches.len(), 2);
+        assert_eq!(rules[0].actions.len(), 2);
+        assert_eq!(rules[1].matches.len(), 1);
+        assert_eq!(rules[1].actions.len(), 1);
+        // Re-render is stable.
+        assert_eq!(f.render(), RuleFile::parse(&f.render()).unwrap().render());
+    }
 
-/// Backwards-compatible component handle (kept for existing callers/tests).
-#[derive(Debug, Default)]
-pub struct Component {
-    name: &'static str,
-}
+    #[test]
+    fn parse_rejects_bad_operator_aaa() {
+        // Arrange / Act / Assert
+        assert!(matches!(
+            RuleFile::parse("K ~~ v\n"),
+            Err(RuleError::BadOperator(_))
+        ));
+    }
 
-impl Component {
-    /// Create the component handle.
-    pub fn new() -> Self {
-        Self { name: "SigmaOS Component" }
+    #[test]
+    fn parse_skips_comments_and_blanks_aaa() {
+        // Arrange / Act / Assert
+        let f = RuleFile::parse("# only comments\n\n   \n").unwrap();
+        assert!(f.is_empty());
     }
 }
