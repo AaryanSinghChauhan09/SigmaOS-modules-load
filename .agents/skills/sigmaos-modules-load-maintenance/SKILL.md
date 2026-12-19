@@ -1,6 +1,6 @@
 ---
 name: sigmaos-modules-load-maintenance
-description: Maintain SigmaOS-modules-load (system): SigmaOS SigmaOS-modules-load component
+description: "Maintain SigmaOS-modules-load (system): SigmaOS SigmaOS-modules-load component"
 ---
 
 # SigmaOS-modules-load Maintenance & Parity Skill
