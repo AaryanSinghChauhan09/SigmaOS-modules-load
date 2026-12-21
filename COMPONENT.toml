@@ -7,7 +7,7 @@ description = "SigmaOS-modules-load — udev/sysctl-style rule file tool"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-modules-load"]
 depends_on = []
 
 [maturity]
