@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS SigmaOS-modules-load component
+- **Description:** SigmaOS-modules-load — udev/sysctl-style rule file tool
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-modules-load` · Version `0.1.0` · Kind `component` · Category `Components`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
