@@ -4,7 +4,7 @@ SigmaOS-modules-load — udev/sysctl-style rule file tool
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-modules-load`
 - **Maturity:** Implemented
 - **Language:** rust
 
