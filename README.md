@@ -1,6 +1,6 @@
 # SigmaOS-modules-load
 
-- **Description:** SigmaOS-modules-load — udev/sysctl-style rule file tool
+- **Description:** Udev/sysctl-style rule file tool
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~507 non-empty LOC
 - **Tests:** `tests/` present

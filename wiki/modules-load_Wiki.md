@@ -1,6 +1,6 @@
 # SigmaOS-modules-load Component Wiki
 
-SigmaOS-modules-load — udev/sysctl-style rule file tool
+Udev/sysctl-style rule file tool
 
 ## Component contract
 
